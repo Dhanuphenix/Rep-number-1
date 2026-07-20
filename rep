@@ -1,0 +1,162 @@
+import java.util.Map;
+import java.util.List;
+import java.util.ArrayList;
+import sailpoint.connector.webservices.EndPoint;
+import sailpoint.object.ProvisioningPlan;
+import sailpoint.object.ProvisioningPlan.AccountRequest;
+import sailpoint.object.ProvisioningPlan.AttributeRequest;
+import sailpoint.tools.GeneralException;
+import connector.common.JsonUtil;
+import sailpoint.connector.webservices.WebServicesClient;
+import sailpoint.connector.webservices.EndPoint;
+import java.util.HashMap;
+import sailpoint.object.Application;
+
+String sourceid = application.getId();
+
+String authenticate(String url, String clientId, String clientSecret) throws Exception {
+    WebServicesClient client = new WebServicesClient();
+    Map args = new HashMap();
+    Map header = new HashMap();
+    Map payload = new HashMap();
+    List allowedStatuses = new ArrayList();
+
+    String request = String.format("%s/oauth/token?grant_type=client_credentials&client_id=%s&client_secret=%s", url, clientId, clientSecret);
+        args.put(WebServicesClient.ARG_URL, request);
+
+    header.put("Accept",
+    "application/json");
+    allowedStatuses.add("200");
+
+    client.configure(args);
+
+        String response = client.executePost(request, payload, header, allowedStatuses);
+       
+
+        Map responseMap = JsonUtil.toMap(response);
+
+        String accessToken = (String) responseMap.get("access_token");
+
+        return accessToken;
+}
+        
+String IDN_URL = "https://devrel-ga-21214.api.identitynow-demo.com";
+String IDN_CLIENT_ID = "**";
+String IDN_CLIENT_SECRET = "**";
+
+String ACCESS_TOKEN = authenticate(IDN_URL, IDN_CLIENT_ID, IDN_CLIENT_SECRET);
+
+String a_token = "Bearer " + ACCESS_TOKEN;
+
+AccountRequest acctReq =
+    (AccountRequest) provisioningPlan.getAccountRequests().get(0);
+
+String identityId =
+    acctReq.getNativeIdentity();
+    
+
+if (identityId == null) {
+    throw new Exception("Native Identity is null");
+}
+
+// throw new Exception("Native Identity: " + identityId);
+
+log.debug("Identity ID = " + identityId);
+
+WebServicesClient client = new WebServicesClient();
+// String url = IDN_URL + "/v3/identities/" + identityId;
+String acc_url = IDN_URL + "/beta/accounts?filters=nativeIdentity eq \"" + identityId + "\"";
+
+Map args = new HashMap();
+args.put(WebServicesClient.ARG_URL, acc_url);
+
+Map header = new HashMap();
+header.put("Accept", "application/json");
+header.put("Authorization", a_token);
+
+List allowedStatuses = new ArrayList();
+allowedStatuses.add("2**");
+
+client.configure(args);
+
+String getResponse = client.executeGet(acc_url, header, allowedStatuses);
+
+//throw new Exception(getResponse);
+
+List responseList = JsonUtil.toList(getResponse);
+
+if (responseList == null || responseList.isEmpty()) {
+    throw new Exception("No account found for nativeIdentity: " + identityId);
+}
+
+    Map account = (Map) responseList.get(0);
+
+    String identity = (String) account.get("identityId");
+    String sourceid = (String) account.get("sourceId");
+
+    Map attributes = (Map) account.get("attributes");
+
+    String wbid = (String) attributes.get("wbid");
+    //throw new Exception("wbid: " + wbid);
+    String employeeNumber = (String) attributes.get("Employee number");
+    String firstName = (String) attributes.get("first_name");
+    String lastName = (String) attributes.get("last_name");
+    String email = (String) attributes.get("email");
+
+String idn_url = IDN_URL + "/beta/identities/" + identity;
+
+Map args = new HashMap();
+args.put(WebServicesClient.ARG_URL, idn_url);
+
+Map header = new HashMap();
+header.put("Accept", "application/json");
+header.put("Authorization", a_token);
+
+List allowedStatuses = new ArrayList();
+allowedStatuses.add("2**");
+
+WebServicesClient idClient = new WebServicesClient();
+idClient.configure(args);
+
+String identityResponse = idClient.executeGet(idn_url, header, allowedStatuses);
+
+// Uncomment to see the complete response
+// throw new Exception(identityResponse);
+
+Map identityMap = JsonUtil.toMap(identityResponse);
+
+Map identityAttributes = (Map) identityMap.get("attributes");
+
+String projectId = (String) identityAttributes.get("projectid");
+String identificationNumber = (String) identityAttributes.get("identificationNumber");
+String idfirstName = (String) identityAttributes.get("firstname");
+String idlastName = (String) identityAttributes.get("lastname");
+String idemail = (String) identityAttributes.get("email");
+
+// Add Identity values into the existing Provisioning Plan
+
+acctReq.add(new AttributeRequest(
+    "wbid",
+    ProvisioningPlan.Operation.Set,
+    projectId));
+
+acctReq.add(new AttributeRequest(
+    "Employee number",
+    ProvisioningPlan.Operation.Set,
+    identificationNumber));
+
+acctReq.add(new AttributeRequest(
+    "first_name",
+    ProvisioningPlan.Operation.Set,
+    idfirstName));
+
+acctReq.add(new AttributeRequest(
+    "last_name",
+    ProvisioningPlan.Operation.Set,
+    idlastName));
+
+acctReq.add(new AttributeRequest(
+    "email",
+    ProvisioningPlan.Operation.Set,
+    idemail));
+return requestEndPoint;
